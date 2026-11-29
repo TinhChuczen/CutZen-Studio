@@ -384,8 +384,9 @@
 
     function parseTime(str) {
       const p = str.split(':').map(Number);
-      if (p.length === 3) return (p || 0) * 3600 + (p || 0) * 60 + (p || 0);
-      if (p.length === 2) return (p || 0) * 60 + (p || 0);
+            if (p.length === 3) return (p.at(0) || 0) * 3600 + (p.at(1) || 0) * 60 + (p.at(2) || 0);
+      if (p.length === 2) return (p.at(0) || 0) * 60 + (p.at(1) || 0);
+
       return Number(str) || 0;
     }
 
@@ -396,7 +397,7 @@
     const statusText = document.getElementById('status');
 
     videoInput.addEventListener('change', function (e) {
-      const file = e.target.files;
+            const file = e.target.files;
       if (!file) return;
       videoPreview.src = URL.createObjectURL(file);
       document.getElementById('workspace').style.display = 'grid';
