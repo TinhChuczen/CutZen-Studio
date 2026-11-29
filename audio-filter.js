@@ -231,7 +231,7 @@
       }, 'google_translate_element');
     }
   </script>
-  <script type="text/javascript" src="https://google.com"></script>
+<script type="text/javascript" src="https://google.com"></script>
   <script>
     // --- TIỆN ÍCH 1: KHỬ TIẾNG ỒN MICRO & LỌC GIỌNG NÓI ---
     (function () {
