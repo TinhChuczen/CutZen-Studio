@@ -292,548 +292,652 @@
       };
     }
 
-    // --- 2. HỆ THỐNG LỌC TIẾNG ỒN, LỌC HƠI THỞ & EQ GIỌNG NÓI DÙNG CHUNG ---
-    let sharedAudioCtx = null;
-    const mediaPipelines = new WeakMap();
+ // 2. HỆ THỐNG LỌC TIẾNG ỒN, LỌC HƠI THỞ & EQ GIỌNG NÓI DÙNG CHUNG
+let sharedAudioCtx = null;
+const mediaPipelines = new WeakMap();
 
-    function getSharedAudioContext() {
-      if (!sharedAudioCtx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) sharedAudioCtx = new AudioCtx();
-      }
-      if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
-        sharedAudioCtx.resume();
-      }
-      return sharedAudioCtx;
+function getSharedAudioContext() {
+  if (!sharedAudioCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(function () {});
+  }
+  return sharedAudioCtx;
+}
+
+function ensureAudioPipeline(mediaEl) {
+  if (!mediaEl) return null;
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+
+  if (mediaPipelines.has(mediaEl)) {
+    const existing = mediaPipelines.get(mediaEl);
+    applyFilterSettings(existing);
+    return existing;
+  }
+
+  try {
+    const src = ctx.createMediaElementSource(mediaEl);
+    const breathCut = ctx.createBiquadFilter();
+    breathCut.type = 'highpass';
+
+    const hissCut = ctx.createBiquadFilter();
+    hissCut.type = 'lowpass';
+
+    const humCut = ctx.createBiquadFilter();
+    humCut.type = 'notch';
+    humCut.frequency.value = 60;
+    humCut.Q.value = 8;
+
+    const humCut50 = ctx.createBiquadFilter();
+    humCut50.type = 'notch';
+    humCut50.frequency.value = 50;
+    humCut50.Q.value = 8;
+
+    const toneEQ = ctx.createBiquadFilter();
+    toneEQ.type = 'peaking';
+
+    const compressor = ctx.createDynamicsCompressor();
+    const gainNode = ctx.createGain();
+
+    src.connect(breathCut);
+    breathCut.connect(humCut);
+    humCut.connect(humCut50);
+    humCut50.connect(hissCut);
+    hissCut.connect(toneEQ);
+    toneEQ.connect(compressor);
+    compressor.connect(gainNode);
+    gainNode.connect(ctx.destination);
+
+    const pipeline = { ctx, src, breathCut, hissCut, humCut, humCut50, toneEQ, compressor, gainNode };
+    mediaPipelines.set(mediaEl, pipeline);
+    applyFilterSettings(pipeline);
+    return pipeline;
+  } catch (err) {
+    return null;
+  }
+}
+
+function applyFilterSettings(pipeline) {
+  if (!pipeline) return;
+  const noiseEl = document.getElementById('czNoiseLevel');
+  const toneEl = document.getElementById('czVoiceTone');
+  const noiseLevel = noiseEl ? noiseEl.value : 'medium';
+  const tone = toneEl ? toneEl.value : 'natural';
+
+  if (noiseLevel === 'off') {
+    pipeline.breathCut.frequency.value = 20;
+    pipeline.hissCut.frequency.value = 20000;
+    pipeline.compressor.threshold.value = 0;
+    pipeline.compressor.ratio.value = 1;
+  } else if (noiseLevel === 'strong') {
+    pipeline.breathCut.frequency.value = 190;
+    pipeline.hissCut.frequency.value = 4800;
+    pipeline.compressor.threshold.value = -32;
+    pipeline.compressor.ratio.value = 8;
+    pipeline.compressor.knee.value = 12;
+  } else {
+    pipeline.breathCut.frequency.value = 135;
+    pipeline.hissCut.frequency.value = 6500;
+    pipeline.compressor.threshold.value = -24;
+    pipeline.compressor.ratio.value = 4;
+  }
+
+  if (tone === 'clear') {
+    pipeline.toneEQ.frequency.value = 2800;
+    pipeline.toneEQ.gain.value = 6;
+    } else if (tone === 'deep') {
+    pipeline.toneEQ.frequency.value = 180;
+    pipeline.toneEQ.gain.value = 7;
+  } else if (tone === 'warm') {
+    pipeline.toneEQ.frequency.value = 320;
+    pipeline.toneEQ.gain.value = 5;
+  } else {
+    pipeline.toneEQ.frequency.value = 1000;
+    pipeline.toneEQ.gain.value = 0;
+  }
+}
+
+function updateAllAudioPipelines() {
+  getSharedAudioContext();
+  document.querySelectorAll('audio, video').forEach(function (el) {
+    if (mediaPipelines.has(el)) {
+      applyFilterSettings(mediaPipelines.get(el));
+    } else if (el.src) {
+      ensureAudioPipeline(el);
     }
+  });
+}
 
-    function ensureAudioPipeline(mediaEl) {
-      if (!mediaEl) return null;
-      if (mediaPipelines.has(mediaEl)) return mediaPipelines.get(mediaEl);
+function toggleAudioStudio() {
+  const body = document.getElementById('audioBarBody');
+  const btn = document.getElementById('toggleAudioBarBtn');
+  if (!body || !btn) return;
+  if (body.style.display === 'none') {
+    body.style.display = 'grid';
+    btn.innerText = 'Thu gọn';
+  } else {
+    body.style.display = 'none';
+    btn.innerText = 'Mở rộng';
+  }
+}
 
-      const ctx = getSharedAudioContext();
-      if (!ctx) return null;
-
-      const src = ctx.createMediaElementSource(mediaEl);
-      const breathCut = ctx.createBiquadFilter();
-      breathCut.type = 'highpass';
-
-      const hissCut = ctx.createBiquadFilter();
-      hissCut.type = 'lowpass';
-
-      const humCut = ctx.createBiquadFilter();
-      humCut.type = 'notch';
-      humCut.frequency.value = 60;
-      humCut.Q.value = 5;
-
-      const toneEQ = ctx.createBiquadFilter();
-      toneEQ.type = 'peaking';
-
-      const compressor = ctx.createDynamicsCompressor();
-      const gainNode = ctx.createGain();
-
-      src.connect(breathCut);
-      breathCut.connect(humCut);
-      humCut.connect(hissCut);
-      hissCut.connect(toneEQ);
-      toneEQ.connect(compressor);
-      compressor.connect(gainNode);
-      gainNode.connect(ctx.destination);
-
-      const pipeline = { ctx, src, breathCut, hissCut, humCut, toneEQ, compressor, gainNode };
-      mediaPipelines.set(mediaEl, pipeline);
-      applyFilterSettings(pipeline);
-      return pipeline;
-    }
-
-    function applyFilterSettings(pipeline) {
-      if (!pipeline) return;
-      const noiseLevel = document.getElementById('czNoiseLevel').value;
-      const tone = document.getElementById('czVoiceTone').value;
-
-      if (noiseLevel === 'off') {
-        pipeline.breathCut.frequency.value = 20;
-        pipeline.hissCut.frequency.value = 20000;
-        pipeline.compressor.threshold.value = 0;
-        pipeline.compressor.ratio.value = 1;
-      } else if (noiseLevel === 'strong') {
-        pipeline.breathCut.frequency.value = 165;
-        pipeline.hissCut.frequency.value = 5200;
-        pipeline.compressor.threshold.value = -28;
-        pipeline.compressor.ratio.value = 6;
-      } else {
-        pipeline.breathCut.frequency.value = 120;
-        pipeline.hissCut.frequency.value = 6800;
-        pipeline.compressor.threshold.value = -24;
-        pipeline.compressor.ratio.value = 4;
-      }
-
-      if (tone === 'clear') {
-        pipeline.toneEQ.frequency.value = 2800;
-        pipeline.toneEQ.gain.value = 6;
-      } else if (tone === 'deep') {
-        pipeline.toneEQ.frequency.value = 180;
-        pipeline.toneEQ.gain.value = 7;
-      } else if (tone === 'warm') {
-        pipeline.toneEQ.frequency.value = 320;
-        pipeline.toneEQ.gain.value = 5;
-      } else {
-        pipeline.toneEQ.frequency.value = 1000;
-        pipeline.toneEQ.gain.value = 0;
-      }
-    }
-
-    function updateAllAudioPipelines() {
-      document.querySelectorAll('audio, video').forEach(function (el) {
-        if (mediaPipelines.has(el)) {
-          applyFilterSettings(mediaPipelines.get(el));
-        }
-      });
-    }
-
-    function toggleAudioStudio() {
-      const body = document.getElementById('audioBarBody');
-      const btn = document.getElementById('toggleAudioBarBtn');
-      if (body.style.display === 'none') {
-        body.style.display = 'grid';
-        btn.innerText = 'Thu gọn';
-      } else {
-        body.style.display = 'none';
-        btn.innerText = 'Mở rộng';
-      }
-    }
-
-    window.addEventListener('DOMContentLoaded', function () {
-      document.querySelectorAll('audio, video').forEach(function (el) {
-        el.addEventListener('play', function () {
-          ensureAudioPipeline(el);
-        });
-      });
+window.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('audio, video').forEach(function (el) {
+    el.addEventListener('play', function () {
+      ensureAudioPipeline(el);
     });
+  });
 
-    // --- 3. NÉN ẢNH NẶNG (>3MB) AN TOÀN TRÊN MỌI THIẾT BỊ ---
-    function compressHeavyImage(file) {
-      return new Promise(function (resolve) {
-        if (!file.type.startsWith('image/') || file.size < 3 * 1024 * 1024) return resolve(file);
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        img.onload = function () {
-          const maxSide = 1920;
-          let w = img.width, h = img.height;
-          if (w > maxSide || h > maxSide) {
-            if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
-            else { w = Math.round(w * maxSide / h); h = maxSide; }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w; canvas.height = h;
-          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          URL.revokeObjectURL(url);
-          canvas.toBlob(function (blob) {
-            resolve(blob || file);
-          }, 'image/jpeg', 0.85);
-        };
-        img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
-        img.src = url;
-      });
+  ['czNoiseLevel', 'czVoiceTone'].forEach(function (id) {
+    const sel = document.getElementById(id);
+    if (sel) {
+      sel.addEventListener('change', updateAllAudioPipelines);
     }
+  });
+});
 
-    // --- 4. LÕI XỬ LÝ CHÍNH CỦA CUTZEN STUDIO ---
-    function switchMode(mode) {
-      document.getElementById('sectionVideo').style.display = mode === 'video' ? 'block' : 'none';
-      document.getElementById('sectionPhoto').style.display = mode === 'photo' ? 'block' : 'none';
-      document.getElementById('tabVideo').classList.toggle('active', mode === 'video');
-      document.getElementById('tabPhoto').classList.toggle('active', mode === 'photo');
-    }
+// HÀM HIỂN THỊ NÚT TẢI & XEM TRƯỚC VIDEO AN TOÀN TRÊN MỌI THIẾT BỊ (IPHONE / ANDROID / PC)
+function showUniversalDownloadBox(targetContainer, blob, filename) {
+  const url = URL.createObjectURL(blob);
 
-    function getSupportedVideoType() {
-      const types = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm', ''];
-      for (let t of types) {
-        if (!t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t))) return t;
+  // Tự động tải thử cho máy tính
+  try {
+    const tempLink = document.createElement('a');
+    tempLink.style.display = 'none';
+    tempLink.href = url;
+    tempLink.download = filename;
+    document.body.appendChild(tempLink);
+    tempLink.click();
+    setTimeout(function () {
+      if (tempLink.parentNode) tempLink.parentNode.removeChild(tempLink);
+    }, 1500);
+  } catch (e) {}
+
+  // Tạo hộp tải thủ công nổi bật ngay dưới trạng thái để điện thoại bấm lưu dễ dàng
+  let box = document.getElementById('czUniversalDownloadBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'czUniversalDownloadBox';
+    box.style.marginTop = '14px';
+    box.style.padding = '14px';
+    box.style.borderRadius = '12px';
+    box.style.background = '#052e16';
+    box.style.border = '1.5px solid #22c55e';
+    box.style.textAlign = 'center';
+  }
+
+  box.innerHTML =
+    '<div style="color:#86efac;font-weight:700;margin-bottom:10px;font-size:15px;">✅ Video đã xử lý xong (Đã lọc âm & ghép hình)!</div>' +
+    '<video src="' + url + '" controls playsinline style="width:100%;max-height:260px;border-radius:8px;background:#000;margin-bottom:10px;"></video>' +
+    '<a href="' + url + '" download="' + filename + '" style="display:inline-block;width:100%;box-sizing:border-box;padding:12px 16px;background:#16a34a;color:#ffffff;font-weight:700;font-size:16px;border-radius:10px;text-decoration:none;box-shadow:0 4px 12px rgba(22,163,74,0.4);">⬇️ Bấm Lưu Video Về Máy Ngay</a>' +
+    '<div style="color:#bbf7d0;font-size:12px;margin-top:8px;">Mẹo trên iPhone/Zalo: Nếu bấm chưa tải ngay, hãy bấm giữ vào video phía trên chọn <b>Lưu video</b> hoặc mở trang bằng trình duyệt <b>Safari / Chrome</b>.</div>';
+
+  if (targetContainer && targetContainer.parentNode) {
+    targetContainer.parentNode.insertBefore(box, targetContainer.nextSibling);
+  } else {
+    document.body.appendChild(box);
+  }
+}
+
+// 3. NÉN ẢNH NẶNG (>3MB) AN TOÀN TRÊN MỌI THIẾT BỊ
+function compressHeavyImage(file) {
+  return new Promise(function (resolve) {
+    if (!file.type.startsWith('image/') || file.size < 3 * 1024 * 1024) return resolve(file);
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = function () {
+      const maxSide = 1920;
+      let w = img.width, h = img.height;
+      if (w > maxSide || h > maxSide) {
+        if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
+        else { w = Math.round(w * maxSide / h); h = maxSide; }
       }
-      return '';
-    }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(function (blob) {
+        resolve(blob || file);
+      }, 'image/jpeg', 0.85);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
 
-    function getSupportedAudioType() {
-      const types = ['audio/mp4', 'audio/webm', 'audio/ogg', ''];
-      for (let t of types) {
-        if (!t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t))) return t;
-      }
-      return '';
-    }
+// 4. LÕI XỬ LÝ CHÍNH CỦA CUTZEN STUDIO
+function switchMode(mode) {
+  document.getElementById('sectionVideo').style.display = mode === 'video' ? 'block' : 'none';
+  document.getElementById('sectionPhoto').style.display = mode === 'photo' ? 'block' : 'none';
+  document.getElementById('tabVideo').classList.toggle('active', mode === 'video');
+  document.getElementById('tabPhoto').classList.toggle('active', mode === 'photo');
+}
 
-    function formatTime(sec) {
-      if (!isFinite(sec) || sec < 0) sec = 0;
-      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
-      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-      const s = String(Math.floor(sec % 60)).padStart(2, '0');
-      return h + ':' + m + ':' + s;
-    }
+function getSupportedVideoType() {
+  const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm', ''];
+  for (let t of types) {
+    if (!t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t))) return t;
+  }
+  return '';
+}
 
+function getSupportedAudioType() {
+  const types = ['audio/mp4', 'audio/webm', 'audio/ogg', ''];
+  for (let t of types) {
+    if (!t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t))) return t;
+  }
+  return '';
+}
+
+function formatTime(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+  const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+  const s = String(Math.floor(sec % 60)).padStart(2, '0');
+  return h + ':' + m + ':' + s;
+}
     function parseTime(str) {
-      const p = str.split(':').map(Number);
-      if (p.length === 3) return (p[0] || 0) * 3600 + (p[1] || 0) * 60 + (p[2] || 0);
-      if (p.length === 2) return (p[0] || 0) * 60 + (p[1] || 0);
-      return Number(str) || 0;
-    }
+  const p = str.split(':').map(Number);
+  if (p.length === 3) return (p[0] || 0) * 3600 + (p[1] || 0) * 60 + (p[2] || 0);
+  if (p.length === 2) return (p[0] || 0) * 60 + (p[1] || 0);
+  return Number(str) || 0;
+}
 
-    // === CHẾ ĐỘ 1: XỬ LÝ SỬA VIDEO CÓ SẴN ===
-    const videoInput = document.getElementById('videoInput');
-    const videoPreview = document.getElementById('videoPreview');
-    const processCanvas = document.getElementById('processCanvas');
-    const statusText = document.getElementById('status');
+// --- CHẾ ĐỘ 1: XỬ LÝ SỬA VIDEO CÓ SẴN ---
+const videoInput = document.getElementById('videoInput');
+const videoPreview = document.getElementById('videoPreview');
+const processCanvas = document.getElementById('processCanvas');
+const statusText = document.getElementById('status');
 
-    videoInput.addEventListener('change', function (e) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      videoPreview.src = URL.createObjectURL(file);
-      document.getElementById('workspace').style.display = 'grid';
-      videoPreview.onloadedmetadata = function () {
-        document.getElementById('startTime').value = '00:00:00';
-        document.getElementById('endTime').value = formatTime(videoPreview.duration);
-        statusText.innerText = '✅ Đã tải video sẵn sàng chỉnh sửa!';
-      };
+videoInput.addEventListener('change', function (e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  videoPreview.src = URL.createObjectURL(file);
+  document.getElementById('workspace').style.display = 'grid';
+  videoPreview.onloadedmetadata = function () {
+    document.getElementById('startTime').value = '00:00:00';
+    document.getElementById('endTime').value = formatTime(videoPreview.duration);
+    statusText.innerText = '✅ Đã tải video sẵn sàng chỉnh sửa!';
+    ensureAudioPipeline(videoPreview);
+  };
+});
+
+function setMarker(type) {
+  const cur = formatTime(videoPreview.currentTime || 0);
+  if (type === 'start') document.getElementById('startTime').value = cur;
+  else document.getElementById('endTime').value = cur;
+}
+
+function updateVideoFilterPreview() {
+  const b = document.getElementById('brightness').value;
+  const c = document.getElementById('contrast').value;
+  const s = document.getElementById('saturate').value;
+  const v = document.getElementById('volume').value;
+  const p = document.getElementById('pitch').value;
+
+  document.getElementById('valBright').innerText = b + '%';
+  document.getElementById('valContrast').innerText = c + '%';
+  document.getElementById('valSaturate').innerText = s + '%';
+  document.getElementById('valVol').innerText = v + '%';
+  document.getElementById('valPitch').innerText = p + 'x';
+
+  videoPreview.style.filter = 'brightness(' + b + '%) contrast(' + c + '%) saturate(' + s + '%)';
+  videoPreview.volume = Math.min(1, v / 100);
+  videoPreview.playbackRate = parseFloat(p);
+
+  const pipe = ensureAudioPipeline(videoPreview);
+  if (pipe) pipe.gainNode.gain.value = v / 100;
+}
+
+['brightness', 'contrast', 'saturate', 'volume', 'pitch'].forEach(function (id) {
+  document.getElementById(id).addEventListener('input', updateVideoFilterPreview);
+});
+
+// Ghi âm lồng tiếng Chế độ 1 (có bật khử ồn từ micro)
+let vRecorder, vChunks = [];
+const voiceOverBtn = document.getElementById('voiceOverBtn');
+const voiceAudio = document.getElementById('voiceAudio');
+voiceOverBtn.addEventListener('click', async function () {
+  if (vRecorder && vRecorder.state === 'recording') {
+    vRecorder.stop();
+    voiceOverBtn.innerText = '🎤 Bắt đầu ghi âm lồng tiếng (Có lọc ồn)';
+    voiceOverBtn.style.background = '#e11d48';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
-
-    function setMarker(type) {
-      const cur = formatTime(videoPreview.currentTime || 0);
-      if (type === 'start') document.getElementById('startTime').value = cur;
-      else document.getElementById('endTime').value = cur;
-    }
-
-    function updateVideoFilterPreview() {
-      const b = document.getElementById('brightness').value;
-      const c = document.getElementById('contrast').value;
-      const s = document.getElementById('saturate').value;
-      const v = document.getElementById('volume').value;
-      const p = document.getElementById('pitch').value;
-
-      document.getElementById('valBright').innerText = b + '%';
-      document.getElementById('valContrast').innerText = c + '%';
-      document.getElementById('valSaturate').innerText = s + '%';
-      document.getElementById('valVol').innerText = v + '%';
-      document.getElementById('valPitch').innerText = p + 'x';
-
-      videoPreview.style.filter = 'brightness(' + b + '%) contrast(' + c + '%) saturate(' + s + '%)';
-      videoPreview.volume = Math.min(1, v / 100);
-      videoPreview.playbackRate = parseFloat(p);
-
-      const pipe = mediaPipelines.get(videoPreview);
-      if (pipe) pipe.gainNode.gain.value = v / 100;
-    }
-
-    ['brightness', 'contrast', 'saturate', 'volume', 'pitch'].forEach(function (id) {
-      document.getElementById(id).addEventListener('input', updateVideoFilterPreview);
-    });
-
-    // Ghi âm lồng tiếng Chế độ 1
-    let vRecorder, vChunks = [];
-    const voiceOverBtn = document.getElementById('voiceOverBtn');
-    const voiceAudio = document.getElementById('voiceAudio');
-    voiceOverBtn.addEventListener('click', async function () {
-      if (vRecorder && vRecorder.state === 'recording') {
-        vRecorder.stop();
-        voiceOverBtn.innerText = '🎤 Bắt đầu ghi âm lồng tiếng (Có lọc ồn)';
-        voiceOverBtn.style.background = '#e11d48';
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        vChunks = [];
-        const mime = getSupportedAudioType();
-        vRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-        vRecorder.ondataavailable = function (e) { if (e.data.size > 0) vChunks.push(e.data); };
-        vRecorder.onstop = function () {
-          const blob = new Blob(vChunks, { type: mime || 'audio/webm' });
-          voiceAudio.src = URL.createObjectURL(blob);
-          document.getElementById('voiceOverStatus').innerText = '✅ Đã lưu bản ghi âm lồng tiếng!';
-          stream.getTracks().forEach(function (t) { t.stop(); });
-        };
-        vRecorder.start();
-        voiceOverBtn.innerText = '⏹️ Dừng ghi âm lồng tiếng';
-        voiceOverBtn.style.background = '#16a34a';
-        document.getElementById('voiceOverStatus').innerText = '🔴 Đang thu âm (Đang bật lọc tiếng ồn)...';
-      } catch (err) {
-        alert('Không thể truy cập Micro. Vui lòng cấp quyền Micro trên trình duyệt.');
-      }
-    });
-
+    vChunks = [];
+    const mime = getSupportedAudioType();
+    vRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    vRecorder.ondataavailable = function (e) { if (e.data.size > 0) vChunks.push(e.data); };
+    vRecorder.onstop = function () {
+      const blob = new Blob(vChunks, { type: mime || 'audio/webm' });
+      voiceAudio.src = URL.createObjectURL(blob);
+      ensureAudioPipeline(voiceAudio);
+      document.getElementById('voiceOverStatus').innerText = '✅ Đã lưu bản ghi âm lồng tiếng!';
+      stream.getTracks().forEach(function (t) { t.stop(); });
+    };
+    vRecorder.start();
+    voiceOverBtn.innerText = '⏹️ Dừng ghi âm lồng tiếng';
+    voiceOverBtn.style.background = '#16a34a';
+    document.getElementById('voiceOverStatus').innerText = '🔴 Đang thu âm (Đang bật lọc tiếng ồn)...';
+  } catch (err) {
+    alert('Không thể truy cập micro. Vui lòng cấp quyền micro trên trình duyệt.');
+  }
+});
     // Xuất video Chế độ 1
-    document.getElementById('exportBtn').addEventListener('click', async function () {
-      if (!videoPreview.src) return alert('Vui lòng chọn video trước!');
-      const start = parseTime(document.getElementById('startTime').value);
-      const end = parseTime(document.getElementById('endTime').value);
-      if (end <= start) return alert('Thời gian kết thúc phải lớn hơn bắt đầu!');
+document.getElementById('exportBtn').addEventListener('click', async function () {
+  if (!videoPreview.src) return alert('Vui lòng chọn video trước!');
+  const start = parseTime(document.getElementById('startTime').value);
+  const end = parseTime(document.getElementById('endTime').value);
+  if (end <= start) return alert('Thời gian kết thúc phải lớn hơn bắt đầu!');
 
-      const btn = document.getElementById('exportBtn');
-      btn.disabled = true;
-      statusText.innerText = '⏳ Đang kết xuất video... Vui lòng giữ nguyên màn hình!';
+  const btn = document.getElementById('exportBtn');
+  btn.disabled = true;
+  statusText.innerText = '⏳ Đang kết xuất & lọc âm thanh video... Vui lòng giữ nguyên màn hình!';
 
-      processCanvas.width = videoPreview.videoWidth || 1280;
-      processCanvas.height = videoPreview.videoHeight || 720;
-      const ctx = processCanvas.getContext('2d');
+  processCanvas.width = videoPreview.videoWidth || 1280;
+  processCanvas.height = videoPreview.videoHeight || 720;
+  const ctx = processCanvas.getContext('2d');
 
-      const audioCtx = getSharedAudioContext();
-      const dest = audioCtx.createMediaStreamDestination();
+  const audioCtx = getSharedAudioContext();
+  if (audioCtx && audioCtx.state === 'suspended') {
+    await audioCtx.resume();
+  }
+  const dest = audioCtx.createMediaStreamDestination();
 
-      const vPipe = ensureAudioPipeline(videoPreview);
-      vPipe.gainNode.gain.value = document.getElementById('volume').value / 100;
+  videoPreview.muted = false;
+  const vPipe = ensureAudioPipeline(videoPreview);
+  if (vPipe) {
+    applyFilterSettings(vPipe);
+    vPipe.gainNode.gain.value = document.getElementById('volume').value / 100;
+    vPipe.gainNode.connect(dest);
+  }
+
+  let voPipe = null;
+  if (voiceAudio.src) {
+    voiceAudio.muted = false;
+    voPipe = ensureAudioPipeline(voiceAudio);
+    if (voPipe) {
+      applyFilterSettings(voPipe);
+      voPipe.gainNode.connect(dest);
+    }
+  }
+
+  const canvasStream = processCanvas.captureStream(30);
+  const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mime = getSupportedVideoType();
+  const recorder = mime ? new MediaRecorder(combined, { mimeType: mime }) : new MediaRecorder(combined);
+  const chunks = [];
+
+  recorder.ondataavailable = function (e) { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = function () {
+    if (vPipe) { try { vPipe.gainNode.disconnect(dest); } catch (e) {} }
+    if (voPipe) { try { voPipe.gainNode.disconnect(dest); } catch (e) {} }
+
+    const finalMime = mime || 'video/mp4';
+    const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type: finalMime });
+    const filename = 'CutZen_Video_' + Date.now() + '.' + ext;
+
+    statusText.innerText = '🎉 Xuất video hoàn tất! Bấm nút xanh bên dưới để lưu về máy.';
+    showUniversalDownloadBox(statusText, blob, filename);
+    btn.disabled = false;
+  };
+
+  videoPreview.currentTime = start;
+  await new Promise(function (r) { videoPreview.onseeked = r; });
+
+  recorder.start(200);
+  await videoPreview.play();
+  if (voiceAudio.src) { voiceAudio.currentTime = 0; await voiceAudio.play(); }
+
+  function renderFrame() {
+    if (videoPreview.currentTime >= end || videoPreview.paused || videoPreview.ended) {
+      videoPreview.pause();
+      if (voiceAudio.src) voiceAudio.pause();
+      if (recorder.state === 'recording') recorder.stop();
+      return;
+    }
+    const b = document.getElementById('brightness').value;
+    const c = document.getElementById('contrast').value;
+    const s = document.getElementById('saturate').value;
+    ctx.filter = 'brightness(' + b + '%) contrast(' + c + '%) saturate(' + s + '%)';
+    ctx.drawImage(videoPreview, 0, 0, processCanvas.width, processCanvas.height);
+    const pct = Math.min(100, Math.round(((videoPreview.currentTime - start) / (end - start)) * 100));
+    statusText.innerText = '⏳ Đang xử lý & lọc âm: ' + pct + '%';
+    requestAnimationFrame(renderFrame);
+  }
+  renderFrame();
+});
+    // --- CHẾ ĐỘ 2: GHÉP ẢNH ĐỘNG + NHẠC + NHÂN VẬT ---
+let loadedImages = [];
+let overlayImg = null;
+const photoCanvas = document.getElementById('photoCanvas');
+const photoCtx = photoCanvas.getContext('2d');
+
+document.getElementById('imageFilesInput').addEventListener('change', async function (e) {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  document.getElementById('photoStatus').innerText = '⏳ Đang tải và tối ưu ảnh...';
+  loadedImages = [];
+  const thumbList = document.getElementById('thumbList');
+  thumbList.innerHTML = '';
+
+  for (const rawFile of files) {
+    const f = await compressHeavyImage(rawFile);
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    await new Promise(function (r) { img.onload = r; img.src = url; });
+    loadedImages.push(img);
+    const thumb = document.createElement('img');
+    thumb.src = url;
+    thumbList.appendChild(thumb);
+  }
+  document.getElementById('imgCountText').innerText = '✅ Đã tải ' + loadedImages.length + ' ảnh cảnh nền';
+  document.getElementById('photoStatus').innerText = 'Xem trước khung hình đầu tiên bên trên';
+  refreshPhotoPreview();
+});
+
+document.getElementById('musicFileInput').addEventListener('change', function (e) {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const bgPlayer = document.getElementById('bgMusicPlayer');
+  bgPlayer.src = URL.createObjectURL(f);
+  ensureAudioPipeline(bgPlayer);
+  document.getElementById('musicNameText').innerText = '🎵 Nhạc nền: ' + f.name;
+});
+
+document.getElementById('overlayInput').addEventListener('change', async function (e) {
+  const rawFile = e.target.files && e.target.files[0];
+  if (!rawFile) return;
+  const f = await compressHeavyImage(rawFile);
+  const img = new Image();
+  img.onload = function () {
+    overlayImg = img;
+    document.getElementById('overlayNameText').innerText = '✅ Nhân vật: ' + rawFile.name;
+    refreshPhotoPreview();
+  };
+  img.src = URL.createObjectURL(f);
+});
+
+// Ghi âm lồng tiếng Chế độ 2 (có bật khử ồn từ micro)
+let pRecorder, pChunks = [];
+const photoVoiceBtn = document.getElementById('photoVoiceBtn');
+const photoVoicePlayer = document.getElementById('photoVoicePlayer');
+photoVoiceBtn.addEventListener('click', async function () {
+  if (pRecorder && pRecorder.state === 'recording') {
+    pRecorder.stop();
+    photoVoiceBtn.innerText = '🎤 Ghi âm lồng tiếng trực tiếp (Có lọc ồn)';
+    photoVoiceBtn.style.background = '#e11d48';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    pChunks = [];
+    const mime = getSupportedAudioType();
+    pRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    pRecorder.ondataavailable = function (e) { if (e.data.size > 0) pChunks.push(e.data); };
+    pRecorder.onstop = function () {
+      const blob = new Blob(pChunks, { type: mime || 'audio/webm' });
+      photoVoicePlayer.src = URL.createObjectURL(blob);
+      ensureAudioPipeline(photoVoicePlayer);
+      document.getElementById('photoVoiceStatus').innerText = '✅ Đã lưu bản ghi âm lồng tiếng!';
+      stream.getTracks().forEach(function (t) { t.stop(); });
+    };
+    pRecorder.start();
+    photoVoiceBtn.innerText = '⏹️ Dừng ghi âm';
+    photoVoiceBtn.style.background = '#16a34a';
+    document.getElementById('photoVoiceStatus').innerText = '🔴 Đang thu âm (Đang bật lọc tiếng ồn)...';
+  } catch (err) {
+    alert('Không thể truy cập micro. Vui lòng cấp quyền micro.');
+  }
+});
+
+function updatePhotoCanvasSize() {
+  const parts = document.getElementById('aspectRatio').value.split('x').map(Number);
+  photoCanvas.width = parts[0];
+  photoCanvas.height = parts[1];
+  refreshPhotoPreview();
+}
+
+function getToneFilterString() {
+  const tone = document.getElementById('colorTone').value;
+  const contrast = document.getElementById('photoContrast').value;
+  let f = 'contrast(' + contrast + '%) ';
+  if (tone === 'vivid') f += 'saturate(135%) brightness(105%)';
+  else if (tone === 'bw') f += 'grayscale(100%)';
+  else if (tone === 'sepia') f += 'sepia(85%)';
+  else if (tone === 'cool') f += 'hue-rotate(180deg) saturate(85%)';
+  else if (tone === 'warm') f += 'sepia(25%) saturate(120%)';
+  return f;
+}
+
+function drawPhotoFrame(img, scale) {
+  if (scale === undefined) scale = 1.0;
+  const cw = photoCanvas.width, ch = photoCanvas.height;
+  photoCtx.fillStyle = '#000';
+  photoCtx.fillRect(0, 0, cw, ch);
+
+  if (img) {
+    photoCtx.save();
+    photoCtx.filter = getToneFilterString();
+    const ratio = Math.max(cw / img.width, ch / img.height) * scale;
+    const dw = img.width * ratio, dh = img.height * ratio;
+    photoCtx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+    photoCtx.restore();
+  }
+
+  if (overlayImg) {
+    const pct = document.getElementById('overlayScale').value / 100;
+    const pos = document.getElementById('overlayPos').value;
+    const oh = ch * pct;
+    const ow = overlayImg.width * (oh / overlayImg.height);
+    let ox = (cw - ow) / 2;
+    if (pos === 'left') ox = cw * 0.05;
+    if (pos === 'right') ox = cw - ow - cw * 0.05;
+    const oy = ch - oh;
+    photoCtx.drawImage(overlayImg, ox, oy, ow, oh);
+  }
+}
+
+function refreshPhotoPreview() {
+  drawPhotoFrame(loadedImages[0] || null, 1.0);
+}
+
+// Xuất video Chế độ 2
+document.getElementById('exportPhotoBtn').addEventListener('click', async function () {
+  if (!loadedImages.length) return alert('Vui lòng chọn ít nhất 1 ảnh cảnh nền!');
+  const btn = document.getElementById('exportPhotoBtn');
+  const pStatus = document.getElementById('photoStatus');
+  btn.disabled = true;
+
+  const secPerImg = parseInt(document.getElementById('secPerImg').value, 10);
+  const motion = document.getElementById('motionEffect').value;
+  const totalDuration = loadedImages.length * secPerImg;
+
+  const audioCtx = getSharedAudioContext();
+  if (audioCtx && audioCtx.state === 'suspended') {
+    await audioCtx.resume();
+  }
+  const dest = audioCtx.createMediaStreamDestination();
+  const bgMusic = document.getElementById('bgMusicPlayer');
+
+  let mPipe = null;
+  if (bgMusic.src) {
+    bgMusic.muted = false;
+    mPipe = ensureAudioPipeline(bgMusic);
+    if (mPipe) {
+      applyFilterSettings(mPipe);
+      mPipe.gainNode.connect(dest);
+    }
+    bgMusic.currentTime = 0; bgMusic.loop = true; await bgMusic.play();
+  }
+
+  let vPipe = null;
+  if (photoVoicePlayer.src) {
+    photoVoicePlayer.muted = false;
+    vPipe = ensureAudioPipeline(photoVoicePlayer);
+    if (vPipe) {
+      applyFilterSettings(vPipe);
       vPipe.gainNode.connect(dest);
-
-      let voPipe = null;
-      if (voiceAudio.src) {
-        voPipe = ensureAudioPipeline(voiceAudio);
-        voPipe.gainNode.connect(dest);
-      }
-
-      const canvasStream = processCanvas.captureStream(30);
-      const combined = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-      const mime = getSupportedVideoType();
-      const recorder = mime ? new MediaRecorder(combined, { mimeType: mime }) : new MediaRecorder(combined);
-      const chunks = [];
-
-      recorder.ondataavailable = function (e) { if (e.data.size > 0) chunks.push(e.data); };
-      recorder.onstop = function () {
-        try { vPipe.gainNode.disconnect(dest); } catch (e) {}
-        if (voPipe) { try { voPipe.gainNode.disconnect(dest); } catch (e) {} }
-
-        const blob = new Blob(chunks, { type: mime || 'video/webm' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'CutZen_Video_' + Date.now() + '.' + (mime.includes('mp4') ? 'mp4' : 'webm');
-        a.click();
-        statusText.innerText = '🎉 Xuất video hoàn tất! Đã lưu vào máy.';
-        btn.disabled = false;
-      };
-
-      videoPreview.currentTime = start;
-      await new Promise(function (r) { videoPreview.onseeked = r; });
-
-      recorder.start();
-      videoPreview.play();
-      if (voiceAudio.src) { voiceAudio.currentTime = 0; voiceAudio.play(); }
-
-      function renderFrame() {
-        if (videoPreview.currentTime >= end || videoPreview.paused || videoPreview.ended) {
-          videoPreview.pause();
-          if (voiceAudio.src) voiceAudio.pause();
-          if (recorder.state === 'recording') recorder.stop();
-          return;
-        }
-        const b = document.getElementById('brightness').value;
-        const c = document.getElementById('contrast').value;
-        const s = document.getElementById('saturate').value;
-        ctx.filter = 'brightness(' + b + '%) contrast(' + c + '%) saturate(' + s + '%)';
-        ctx.drawImage(videoPreview, 0, 0, processCanvas.width, processCanvas.height);
-        const pct = Math.min(100, Math.round(((videoPreview.currentTime - start) / (end - start)) * 100));
-        statusText.innerText = '⏳ Đang xử lý: ' + pct + '%';
-        requestAnimationFrame(renderFrame);
-      }
-      renderFrame();
-    });
-
-    // === CHẾ ĐỘ 2: GHÉP ẢNH ĐỘNG + NHẠC + NHÂN VẬT ===
-    let loadedImages = [];
-    let overlayImg = null;
-    const photoCanvas = document.getElementById('photoCanvas');
-    const photoCtx = photoCanvas.getContext('2d');
-
-    document.getElementById('imageFilesInput').addEventListener('change', async function (e) {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      document.getElementById('photoStatus').innerText = '⏳ Đang tải và tối ưu ảnh...';
-      loadedImages = [];
-      const thumbList = document.getElementById('thumbList');
-      thumbList.innerHTML = '';
-
-      for (const rawFile of files) {
-        const f = await compressHeavyImage(rawFile);
-        const url = URL.createObjectURL(f);
-        const img = new Image();
-        await new Promise(function (r) { img.onload = r; img.src = url; });
-        loadedImages.push(img);
-        const thumb = document.createElement('img');
-        thumb.src = url;
-        thumbList.appendChild(thumb);
-      }
-      document.getElementById('imgCountText').innerText = '✅ Đã tải ' + loadedImages.length + ' ảnh cảnh nền';
-      document.getElementById('photoStatus').innerText = 'Xem trước khung hình đầu tiên bên trên';
-      refreshPhotoPreview();
-    });
-
-    document.getElementById('musicFileInput').addEventListener('change', function (e) {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      document.getElementById('bgMusicPlayer').src = URL.createObjectURL(f);
-      document.getElementById('musicNameText').innerText = '🎵 Nhạc nền: ' + f.name;
-    });
-
-    document.getElementById('overlayInput').addEventListener('change', async function (e) {
-      const rawFile = e.target.files && e.target.files[0];
-      if (!rawFile) return;
-      const f = await compressHeavyImage(rawFile);
-      const img = new Image();
-      img.onload = function () {
-        overlayImg = img;
-        document.getElementById('overlayNameText').innerText = '✅ Nhân vật: ' + rawFile.name;
-        refreshPhotoPreview();
-      };
-      img.src = URL.createObjectURL(f);
-    });
-
-    // Ghi âm lồng tiếng Chế độ 2
-    let pRecorder, pChunks = [];
-    const photoVoiceBtn = document.getElementById('photoVoiceBtn');
-    const photoVoicePlayer = document.getElementById('photoVoicePlayer');
-    photoVoiceBtn.addEventListener('click', async function () {
-      if (pRecorder && pRecorder.state === 'recording') {
-        pRecorder.stop();
-        photoVoiceBtn.innerText = '🎤 Ghi âm lồng tiếng trực tiếp (Có lọc ồn)';
-        photoVoiceBtn.style.background = '#e11d48';
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        pChunks = [];
-        const mime = getSupportedAudioType();
-        pRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-        pRecorder.ondataavailable = function (e) { if (e.data.size > 0) pChunks.push(e.data); };
-        pRecorder.onstop = function () {
-          const blob = new Blob(pChunks, { type: mime || 'audio/webm' });
-          photoVoicePlayer.src = URL.createObjectURL(blob);
-          document.getElementById('photoVoiceStatus').innerText = '✅ Đã lưu bản ghi âm lồng tiếng!';
-          stream.getTracks().forEach(function (t) { t.stop(); });
-        };
-        pRecorder.start();
-        photoVoiceBtn.innerText = '⏹️ Dừng ghi âm';
-        photoVoiceBtn.style.background = '#16a34a';
-        document.getElementById('photoVoiceStatus').innerText = '🔴 Đang thu âm (Đang bật lọc tiếng ồn)...';
-      } catch (err) {
-        alert('Không thể truy cập Micro. Vui lòng cấp quyền Micro.');
-      }
-    });
-
-    function updatePhotoCanvasSize() {
-      const parts = document.getElementById('aspectRatio').value.split('x').map(Number);
-      photoCanvas.width = parts[0];
-      photoCanvas.height = parts[1];
-      refreshPhotoPreview();
     }
+    photoVoicePlayer.currentTime = 0; await photoVoicePlayer.play();
+  }
 
-    function getToneFilterString() {
-      const tone = document.getElementById('colorTone').value;
-      const contrast = document.getElementById('photoContrast').value;
-      let f = 'contrast(' + contrast + '%) ';
-      if (tone === 'vivid') f += 'saturate(150%) brightness(105%)';
-      else if (tone === 'bw') f += 'grayscale(100%)';
-      else if (tone === 'sepia') f += 'sepia(85%)';
-      else if (tone === 'cool') f += 'hue-rotate(180deg) saturate(85%)';
-      else if (tone === 'warm') f += 'sepia(30%) saturate(130%)';
-      return f;
+  const stream = new MediaStream([...photoCanvas.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mime = getSupportedVideoType();
+  const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+  const chunks = [];
+
+  recorder.ondataavailable = function (e) { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = function () {
+    if (bgMusic.src) bgMusic.pause();
+    if (photoVoicePlayer.src) photoVoicePlayer.pause();
+    if (mPipe) { try { mPipe.gainNode.disconnect(dest); } catch (e) {} }
+    if (vPipe) { try { vPipe.gainNode.disconnect(dest); } catch (e) {} }
+
+    const finalMime = mime || 'video/mp4';
+    const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(chunks, { type: finalMime });
+    const filename = 'CutZen_Slide_' + Date.now() + '.' + ext;
+
+    pStatus.innerText = '🎉 Đã tạo xong video! Bấm nút xanh bên dưới để lưu về máy.';
+    showUniversalDownloadBox(pStatus, blob, filename);
+    btn.disabled = false;
+  };
+  
+  recorder.start(200);
+  const startTime = performance.now();
+  
+  function animateSlides(now) {
+    const elapsed = (now - startTime) / 1000;
+    if (elapsed >= totalDuration) {
+      if (recorder.state === 'recording') recorder.stop();
+      return;
     }
+    const idx = Math.min(loadedImages.length - 1, Math.floor(elapsed / secPerImg));
+    const progress = (elapsed % secPerImg) / secPerImg;
+    let scale = 1.0;
+    if (motion === 'zoomIn') scale = 1.0 + progress * 0.15;
+    if (motion === 'zoomOut') scale = 1.15 - progress * 0.15;
 
-    function drawPhotoFrame(img, scale) {
-      if (scale === undefined) scale = 1.0;
-      const cw = photoCanvas.width, ch = photoCanvas.height;
-      photoCtx.fillStyle = '#000';
-      photoCtx.fillRect(0, 0, cw, ch);
-
-      if (img) {
-        photoCtx.save();
-        photoCtx.filter = getToneFilterString();
-        const ratio = Math.max(cw / img.width, ch / img.height) * scale;
-        const dw = img.width * ratio, dh = img.height * ratio;
-        photoCtx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
-        photoCtx.restore();
-      }
-
-      if (overlayImg) {
-        const pct = document.getElementById('overlayScale').value / 100;
-        const pos = document.getElementById('overlayPos').value;
-        const oh = ch * pct;
-        const ow = overlayImg.width * (oh / overlayImg.height);
-        let ox = (cw - ow) / 2;
-        if (pos === 'left') ox = cw * 0.05;
-        if (pos === 'right') ox = cw - ow - cw * 0.05;
-        const oy = ch - oh;
-        photoCtx.drawImage(overlayImg, ox, oy, ow, oh);
-      }
-    }
-
-    function refreshPhotoPreview() {
-      drawPhotoFrame(loadedImages[0] || null, 1.0);
-    }
-
-    // Xuất video Chế độ 2
-    document.getElementById('exportPhotoBtn').addEventListener('click', async function () {
-      if (!loadedImages.length) return alert('Vui lòng chọn ít nhất 1 ảnh cảnh nền!');
-      const btn = document.getElementById('exportPhotoBtn');
-      const pStatus = document.getElementById('photoStatus');
-      btn.disabled = true;
-
-      const secPerImg = parseInt(document.getElementById('secPerImg').value, 10);
-      const motion = document.getElementById('motionEffect').value;
-      const totalDuration = loadedImages.length * secPerImg;
-
-      const audioCtx = getSharedAudioContext();
-      const dest = audioCtx.createMediaStreamDestination();
-      const bgMusic = document.getElementById('bgMusicPlayer');
-
-      let mPipe = null;
-      if (bgMusic.src) {
-        mPipe = ensureAudioPipeline(bgMusic);
-        mPipe.gainNode.connect(dest);
-        bgMusic.currentTime = 0; bgMusic.loop = true; bgMusic.play();
-      }
-
-      let vPipe = null;
-      if (photoVoicePlayer.src) {
-        vPipe = ensureAudioPipeline(photoVoicePlayer);
-        vPipe.gainNode.connect(dest);
-        photoVoicePlayer.currentTime = 0; photoVoicePlayer.play();
-      }
-
-      const stream = new MediaStream([...photoCanvas.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
-      const mime = getSupportedVideoType();
-      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      const chunks = [];
-
-      recorder.ondataavailable = function (e) { if (e.data.size > 0) chunks.push(e.data); };
-      recorder.onstop = function () {
-        if (bgMusic.src) bgMusic.pause();
-        if (photoVoicePlayer.src) photoVoicePlayer.pause();
-        if (mPipe) { try { mPipe.gainNode.disconnect(dest); } catch (e) {} }
-        if (vPipe) { try { vPipe.gainNode.disconnect(dest); } catch (e) {} }
-
-        const blob = new Blob(chunks, { type: mime || 'video/webm' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'CutZen_Slide_' + Date.now() + '.' + (mime.includes('mp4') ? 'mp4' : 'webm');
-        a.click();
-        pStatus.innerText = '🎉 Đã tạo & tải video xuống thành công!';
-        btn.disabled = false;
-      };
-
-      recorder.start();
-      const startTime = performance.now();
-
-      function animateSlides(now) {
-        const elapsed = (now - startTime) / 1000;
-        if (elapsed >= totalDuration) {
-          if (recorder.state === 'recording') recorder.stop();
-          return;
-        }
-        const idx = Math.min(loadedImages.length - 1, Math.floor(elapsed / secPerImg));
-        const progress = (elapsed % secPerImg) / secPerImg;
-        let scale = 1.0;
-        if (motion === 'zoomIn') scale = 1.0 + progress * 0.15;
-        if (motion === 'zoomOut') scale = 1.15 - progress * 0.15;
-
-        drawPhotoFrame(loadedImages[idx], scale);
-        pStatus.innerText = '⏳ Đang tạo video: ' + Math.round((elapsed / totalDuration) * 100) + '%';
-        requestAnimationFrame(animateSlides);
-      }
-      requestAnimationFrame(animateSlides);
-    });
-  </script>
+    drawPhotoFrame(loadedImages[idx], scale);
+    pStatus.innerText = '⏳ Đang tạo video & lọc âm: ' + Math.min(100, Math.round((elapsed / totalDuration) * 100)) + '%';
+    requestAnimationFrame(animateSlides);
+  }
+  requestAnimationFrame(animateSlides);
+});
+</script>
 </body>
 </html>
+    
+
+   
