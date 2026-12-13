@@ -549,7 +549,36 @@ function switchMode(mode) {
   document.getElementById('tabVideo').classList.toggle('active', mode === 'video');
   document.getElementById('tabPhoto').classList.toggle('active', mode === 'photo');
 }
+function showSmartDownload(statusEl, blob, filename) {
+  if (!blob || blob.size === 0) {
+    if (statusEl) statusEl.innerText = "⚠️ Lỗi: Video tạo ra bị trống (0 KB). Hãy thử lại!";
+    return;
+  }
 
+  const videoUrl = URL.createObjectURL(blob);
+  const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+
+  if (statusEl) {
+    statusEl.innerHTML = `
+      <div style="margin-top: 12px; padding: 12px; background: #1e293b; border-radius: 10px; border: 1px solid #38bdf8;">
+        <div style="color: #4ade80; font-weight: bold; margin-bottom: 8px;">✅ Đã xuất xong video (${sizeMB} MB)!</div>
+        <video src="${videoUrl}" controls playsinline style="width: 100%; max-height: 260px; border-radius: 8px; background: #000; margin-bottom: 10px;"></video>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <a href="${videoUrl}" download="${filename}" style="flex: 1; text-align: center; background: #10b981; color: #fff; padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: bold;">⬇️ Tải Video Về Máy</a>
+        </div>
+      </div>
+    `;
+  }
+
+  // Tự động kích hoạt tải xuống
+  const a = document.createElement("a");
+  a.style.display = "none";
+  a.href = videoUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => document.body.removeChild(a), 1000);
+}
 function getSupportedVideoType() {
   const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm', ''];
   for (let t of types) {
