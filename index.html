@@ -1661,19 +1661,36 @@
             }
         };
 
+              // Khai báo biến trạng thái bộ phát nhạc (Sửa lỗi ReferenceError làm đơ nút)
+        let isPlayingGenre = false;
+        let genreMusicTimer = null;
+        let sharedGenreAudioCtx = null;
+        window.selectedBackgroundGenre = null;
+
         // Bộ phát giai điệu tự động 100% miễn phí bản quyền theo từng dòng nhạc
         function toggleGenreMusic() {
             const btn = document.getElementById('btnPlayGenre');
+            if (!btn) return;
+
             if (isPlayingGenre) {
                 clearInterval(genreMusicTimer);
+                genreMusicTimer = null;
                 isPlayingGenre = false;
                 btn.textContent = "▶️ Nghe Thử Giai Điệu";
                 return;
             }
 
-            const genre = document.getElementById('musicGenreSelect').value;
+            const genreSelect = document.getElementById('musicGenreSelect');
+            const genre = genreSelect ? genreSelect.value : 'zen';
+
+            // Khởi tạo hoặc kích hoạt lại AudioContext (tương thích tốt trên iPhone/Android)
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            const ctx = new AudioContextClass();
+            if (!sharedGenreAudioCtx) {
+                sharedGenreAudioCtx = new AudioContextClass();
+            }
+            if (sharedGenreAudioCtx.state === 'suspended') {
+                sharedGenreAudioCtx.resume();
+            }
 
             // Bảng tần số nốt nhạc chuẩn cho từng thể loại
             const scales = {
@@ -1681,7 +1698,7 @@
                 zen: [432.00, 528.00, 396.00, 639.00], // Tần số thiền chữa lành
                 kids: [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 1046.50], // Âm sắc hộp nhạc thiếu nhi
                 piano: [261.63, 329.63, 392.00, 493.88, 523.25], // Hợp âm Piano êm ái
-              folk: [293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
+                folk: [293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
                 lofi: [220.00, 261.63, 329.63, 392.00, 493.88],
                 upbeat: [329.63, 392.00, 493.88, 523.25, 659.25, 783.99],
                 classical: [196.00, 246.94, 293.66, 392.00, 493.88],
@@ -1694,25 +1711,27 @@
 
             function playOneNote() {
                 if (genre === 'nature') {
-                    playSynthSound('stream');
+                    if (typeof playSynthSound === 'function') {
+                        playSynthSound('stream');
+                    }
                     return;
                 }
                 const notes = scales[genre] || scales.zen;
                 const freq = notes[Math.floor(Math.random() * notes.length)];
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
+                const osc = sharedGenreAudioCtx.createOscillator();
+                const gain = sharedGenreAudioCtx.createGain();
 
                 osc.type = (genre === 'kids') ? 'triangle' : 'sine';
-              osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                osc.frequency.setValueAtTime(freq, sharedGenreAudioCtx.currentTime);
 
                 const dur = (genre === 'kids') ? 0.6 : 2.8;
-                gain.gain.setValueAtTime(0.001, ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.08);
-                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+                gain.gain.setValueAtTime(0.001, sharedGenreAudioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.18, sharedGenreAudioCtx.currentTime + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.0001, sharedGenreAudioCtx.currentTime + dur);
 
-                osc.connect(gain).connect(ctx.destination);
+                osc.connect(gain).connect(sharedGenreAudioCtx.destination);
                 osc.start();
-                osc.stop(ctx.currentTime + dur);
+                osc.stop(sharedGenreAudioCtx.currentTime + dur);
             }
 
             playOneNote();
@@ -1720,12 +1739,29 @@
             genreMusicTimer = setInterval(playOneNote, tempo);
         }
 
+        // Chèn nhạc nền đã chọn và tự động chuyển sang Tab 2 ghép video
         function attachGenreToVideo() {
-            const genreName = document.getElementById('musicGenreSelect').selectedOptions[0].text;
-            alert(`✅ Đã chọn dòng nhạc:\n"${genreName}"\n\nBạn có thể chuyển sang Tab 2 để ghép cùng ảnh/video hoặc bấm tải thêm bản nhạc thật từ nút Pixabay bên dưới nhé!`);
+            const selectEl = document.getElementById('musicGenreSelect');
+            if (!selectEl) return;
+
+            const genreValue = selectEl.value;
+            const genreName = selectEl.selectedOptions[0].text;
+            window.selectedBackgroundGenre = genreValue;
+
+            // Dừng nhạc nghe thử nếu đang phát
+            if (isPlayingGenre) {
+                toggleGenreMusic();
+            }
+
+            alert(`✅ Đã chèn nhạc nền:\n"${genreName}"\n\nHệ thống sẽ tự động đưa bạn sang Tab 2 (Cắt Ghép Trend) để ghép cùng ảnh/video!`);
+
+            // Tự động chuyển sang Tab 2 nếu có hàm chuyển tab
+            const tab2Btn = document.querySelector('[onclick*="tab-editor"], [onclick*="tab2"], .tab-btn:nth-child(2)');
+            if (tab2Btn) {
+                tab2Btn.click();
+            }
         }
-      
-      
     </script>
 </body>
 </html>
+
