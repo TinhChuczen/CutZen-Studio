@@ -11,19 +11,19 @@
     <link rel="preconnect" href="https://googleapis.com">
     <link href="https://googleapis.com" rel="stylesheet">
     <style>
-        :root {
-            --bg-dark: #090d16;
-            --bg-card: rgba(20, 28, 46, 0.72);
-            --bg-input: rgba(11, 16, 28, 0.85);
-            --border-glass: rgba(255, 255, 255, 0.12);
-            --primary: #8b5cf6;
-            --primary-glow: rgba(139, 92, 246, 0.45);
-            --accent: #06b6d4;
+       :root {
+            --bg-dark: #fef9c3;
+            --bg-card: rgba(255, 255, 255, 0.92);
+            --bg-input: #fffbeb;
+            --border-glass: rgba(217, 119, 6, 0.28);
+            --primary: #d97706;
+            --primary-glow: rgba(245, 158, 11, 0.35);
+            --accent: #b45309;
             --gold: #f59e0b;
-            --success: #10b981;
-            --danger: #ef4444;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
+            --success: #059669;
+            --danger: #dc2626;
+            --text-main: #271503;
+            --text-muted: #78350f;
             --radius-lg: 18px;
             --radius-md: 12px;
         }
@@ -37,7 +37,7 @@
 
         body {
             font-family: 'Be Vietnam Pro', sans-serif;
-            background: radial-gradient(circle at 15% 10%, #1e1b4b 0%, #090d16 45%, #05080f 100%);
+            background: linear-gradient(135deg, #fef08a 0%, #fef9c3 45%, #fde68a 100%);
             color: var(--text-main);
             min-height: 100vh;
             line-height: 1.5;
@@ -50,16 +50,17 @@
             position: sticky;
             top: 0;
             z-index: 100;
-            background: rgba(9, 13, 22, 0.85);
+            background: rgba(254, 243, 199, 0.92);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            border-bottom: 1px solid var(--border-glass);
+            border-bottom: 2px solid rgba(217, 119, 6, 0.3);
             padding: 12px 18px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 10px;
+            box-shadow: 0 4px 15px rgba(180, 83, 9, 0.08);
         }
 
         .brand {
@@ -72,26 +73,30 @@
             width: 38px;
             height: 38px;
             border-radius: 11px;
-            background: linear-gradient(135deg, var(--primary), var(--accent));
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
             font-weight: 700;
             font-size: 18px;
-            box-shadow: 0 0 18px var(--primary-glow);
+            box-shadow: 0 4px 12px var(--primary-glow);
         }
 
         .brand-text h1 {
             font-size: 17px;
-            font-weight: 700;
-            background: linear-gradient(to right, #fff, #c4b5fd);
+            font-weight: 800;
+            background: linear-gradient(to right, #92400e, #d97706);
             -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
+            -webkit-text-fill-color: transparent;
         }
 
         .brand-text span {
             font-size: 11px;
-            color: var(--accent);
+            font-weight: 600;
+            color: #92400e;
+            display: block;
+        }
             display: block;
         }
       .top-actions {
