@@ -377,29 +377,26 @@
             .grid-2 { grid-template-columns: 1fr; }
             .nav-tabs { grid-template-columns: repeat(2, 1fr); }
         }
-		/* Làm đậm chữ và thêm màu sắc nổi bật cho các nút Mẫu Nhanh 1 Chạm */
-/* Làm đậm chữ và thêm màu sắc nổi bật cho 5 nút Mẫu Nhanh 1 Chạm */
-button[onclick*="applyTemplate"],
-button[onclick*="Template"],
-.template-btn {
+	/* Làm đậm chữ và thêm màu sắc thu hút cho 5 nút Mẫu Nhanh 1 Chạm (.tpl-chip) */
+.template-strip .tpl-chip {
     font-weight: 800 !important;
     font-size: 13.5px !important;
     opacity: 1 !important;
     border-width: 1.5px !important;
     box-shadow: 0 2px 5px rgba(0,0,0,0.08) !important;
-    transition: all 0.2s ease;
+    transition: all 0.2s ease !important;
 }
-button[onclick*="applyTemplate"]:nth-of-type(1),
-.template-btn:nth-of-type(1) { color: #b45309 !important; background: #fef3c7 !important; border-color: #f59e0b !important; }
-button[onclick*="applyTemplate"]:nth-of-type(2),
-.template-btn:nth-of-type(2) { color: #0369a1 !important; background: #e0f2fe !important; border-color: #38bdf8 !important; }
-button[onclick*="applyTemplate"]:nth-of-type(3),
-.template-btn:nth-of-type(3) { color: #6d28d9 !important; background: #ede9fe !important; border-color: #a78bfa !important; }
-button[onclick*="applyTemplate"]:nth-of-type(4),
-.template-btn:nth-of-type(4) { color: #047857 !important; background: #d1fae5 !important; border-color: #34d399 !important; }
-button[onclick*="applyTemplate"]:nth-of-type(5),
-.template-btn:nth-of-type(5) { color: #be123c !important; background: #ffe4e6 !important; border-color: #fb7185 !important; }
-    </style>
+.template-strip .tpl-chip:nth-child(1) { color: #b45309 !important; background: #fef3c7 !important; border-color: #f59e0b !important; }
+.template-strip .tpl-chip:nth-child(2) { color: #0369a1 !important; background: #e0f2fe !important; border-color: #38bdf8 !important; }
+.template-strip .tpl-chip:nth-child(3) { color: #6d28d9 !important; background: #ede9fe !important; border-color: #a78bfa !important; }
+.template-strip .tpl-chip:nth-child(4) { color: #047857 !important; background: #d1fae5 !important; border-color: #34d399 !important; }
+.template-strip .tpl-chip:nth-child(5) { color: #be123c !important; background: #ffe4e6 !important; border-color: #fb7185 !important; }
+.template-strip .tpl-chip.selected {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.16) !important;
+    filter: brightness(0.95) !important;
+}
+</style>
 </head>
   <body>
     <!-- Thanh tiêu đề & Tiện ích hệ thống -->
