@@ -377,6 +377,24 @@
             .grid-2 { grid-template-columns: 1fr; }
             .nav-tabs { grid-template-columns: repeat(2, 1fr); }
         }
+		/* Làm đậm chữ và thêm màu sắc nổi bật cho các nút Mẫu Nhanh 1 Chạm */
+#tab2 button {
+    font-weight: 700 !important;
+    font-size: 13.5px !important;
+    opacity: 1 !important;
+    border-width: 1.5px !important;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+    transition: all 0.2s ease;
+}
+#tab2 button:nth-child(1) { color: #c2410c !important; background: #fff7ed !important; border-color: #fdba74 !important; }
+#tab2 button:nth-child(2) { color: #0369a1 !important; background: #f0f9ff !important; border-color: #7dd3fc !important; }
+#tab2 button:nth-child(3) { color: #6d28d9 !important; background: #f5f3ff !important; border-color: #c4b5fd !important; }
+#tab2 button:nth-child(4) { color: #047857 !important; background: #ecfdf5 !important; border-color: #6ee7b7 !important; }
+#tab2 button:nth-child(5) { color: #be123c !important; background: #fff1f2 !important; border-color: #fda4af !important; }
+#tab2 button:hover {
+    transform: translateY(-1px);
+    filter: brightness(0.96);
+}
     </style>
 </head>
   <body>
@@ -445,6 +463,25 @@
                     <div>
                         <label for="geminiApiKey">Mã Gemini API cá nhân (Tùy chọn - Để trống vẫn dùng miễn phí):</label>
                         <input type="password" id="geminiApiKey" placeholder="Dán mã API nếu muốn AI viết kịch bản sâu hơn...">
+						<div style="margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+    <a href="https://aistudio.google.com/welcome" target="_blank" rel="noopener noreferrer" 
+       style="display: inline-flex; align-items: center; gap: 5px; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 700; text-decoration: none; box-shadow: 0 2px 4px rgba(37,99,235,0.25);">
+       🔑 Lấy Mã AI Miễn Phí Tại Đây
+    </a>
+    <button type="button" onclick="const g = document.getElementById('apiGuideBox'); g.style.display = g.style.display === 'none' ? 'block' : 'none';"
+       style="background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; padding: 6px 10px; border-radius: 6px; font-size: 12.5px; font-weight: 700; cursor: pointer;">
+       📖 Xem hướng dẫn 3 bước
+    </button>
+</div>
+
+<div id="apiGuideBox" style="display: none; margin-top: 8px; padding: 10px 12px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; font-size: 12.5px; color: #78350f; line-height: 1.5;">
+    <strong>Cách lấy mã Gemini API miễn phí trong 30 giây:</strong>
+    <ol style="margin: 4px 0 0 18px; padding: 0;">
+        <li>Bấm nút xanh <b>"Lấy Mã AI Miễn Phí Tại Đây"</b> và đăng nhập bằng tài khoản Gmail của bạn.</li>
+        <li>Bấm nút xanh <b>"Create API key"</b> (Tạo khóa API) -> chọn dự án bất kỳ nếu được hỏi.</li>
+        <li>Bấm <b>Copy</b> đoạn mã bắt đầu bằng chữ <code>AIza...</code> rồi dán vào ô phía trên là xong!</li>
+    </ol>
+</div>
                     </div>
                 </div>
 
