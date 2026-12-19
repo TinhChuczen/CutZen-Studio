@@ -1836,6 +1836,96 @@
             }
         }
     </script>
+	  <!-- NÚT & KHUNG TRỢ LÝ AI HỎI ĐÁP NHANH -->
+<div id="cz-ai-helper" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999; font-family: sans-serif;">
+  <button type="button" onclick="toggleCzChat()" style="background: linear-gradient(135deg, #d97706, #b45309); color: #ffffff !important; border: 2px solid #fef3c7; border-radius: 50px; padding: 12px 18px; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.25);">
+    💬 Hỏi Trợ Lý AI
+  </button>
+
+  <div id="cz-chat-box" style="display: none; width: 320px; max-width: 90vw; background: #fffbeb; border: 2px solid #d97706; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); margin-top: 10px; overflow: hidden;">
+    <div style="background: #d97706; color: #ffffff !important; padding: 10px 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center;">
+      <span>🤖 Trợ Lý CutZen Studio</span>
+      <button type="button" onclick="toggleCzChat()" style="background: transparent; border: none; color: #ffffff !important; font-size: 18px; cursor: pointer;">✕</button>
+    </div>
+
+    <div id="cz-chat-messages" style="height: 230px; overflow-y: auto; padding: 12px; font-size: 13.5px; color: #271503 !important; line-height: 1.45;">
+      <div style="background: #fef3c7; padding: 8px 10px; border-radius: 10px; margin-bottom: 8px; font-weight: 600;">
+        Chào bạn! Bạn cần hướng dẫn ghép ảnh, tạo video AI, thu âm hay hỏi gì cứ gõ bên dưới nhé.
+      </div>
+    </div>
+
+    <div style="display: flex; border-top: 1px solid #fcd34d; background: #ffffff;">
+      <input id="cz-chat-input" type="text" placeholder="Nhập câu hỏi của bạn..." onkeypress="if(event.key==='Enter') sendCzChat()" style="flex: 1; border: none; padding: 10px; font-size: 13.5px; color: #271503 !important; outline: none; background: #ffffff !important;">
+      <button type="button" onclick="sendCzChat()" style="background: #2563eb; color: #ffffff !important; border: none; padding: 0 14px; font-weight: 700; cursor: pointer;">Gửi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleCzChat() {
+  const box = document.getElementById('cz-chat-box');
+  box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+}
+
+function appendCzMsg(sender, text, isUser) {
+  const box = document.getElementById('cz-chat-messages');
+  const div = document.createElement('div');
+  div.style.cssText = isUser
+    ? 'background: #2563eb; color: #ffffff !important; padding: 8px 10px; border-radius: 10px; margin-bottom: 8px; margin-left: 25px; font-weight: 600;'
+    : 'background: #fef3c7; color: #271503 !important; padding: 8px 10px; border-radius: 10px; margin-bottom: 8px; margin-right: 15px; font-weight: 600;';
+  div.innerText = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendCzChat() {
+  const input = document.getElementById('cz-chat-input');
+	const q = input.value.trim();
+  if (!q) return;
+  appendCzMsg('Bạn', q, true);
+  input.value = '';
+
+  const apiInput = document.querySelector('input[placeholder*="API"], input[id*="api" i]');
+  const apiKey = apiInput ? apiInput.value.trim() : '';
+
+  if (apiKey && apiKey.startsWith('AIza')) {
+    appendCzMsg('AI', 'Đang suy nghĩ...', false);
+    try {
+      const endpoint = 'https://' + 'generativelanguage' + '.googleapis.com' + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey;
+const res = await fetch(endpoint, {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "Bạn là trợ lý hướng dẫn sử dụng trang web làm video miễn phí CutZen Studio AI. Hãy trả lời ngắn gọn, thân thiện bằng tiếng Việt cho câu hỏi sau: " + q }] }]
+        })
+      });
+      const data = await res.json();
+      const box = document.getElementById('cz-chat-messages');
+      box.removeChild(box.lastChild);
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Xin lỗi, mã API hiện chưa phản hồi. Bạn thử kiểm tra lại mã nhé!';
+      appendCzMsg('AI', reply, false);
+      return;
+    } catch (e) {
+      const box = document.getElementById('cz-chat-messages');
+      box.removeChild(box.lastChild);
+    }
+  }
+
+  const lower = q.toLowerCase();
+  let ans = 'Bạn có thể dán Mã Gemini API miễn phí ở Tab 1 để mình trả lời mọi câu hỏi sâu hơn. Còn về cách dùng web: Tab 1 dùng tạo video AI, Tab 2 để ghép nhiều ảnh + nhạc, Tab 3 để thu âm bài giảng, Tab 4 để lấy nhạc thiền & đổi đuôi nhé!';
+  if (lower.includes('ảnh') || lower.includes('ghép')) {
+    ans = 'Để ghép nhiều ảnh thành video: Bạn bấm sang "Tab 2. Cắt Ghép Trend", bấm nút "+ Chọn nhiều ảnh..." để tải ảnh lên, chọn nhạc nền rồi bấm xuất video là xong!';
+  } else if (lower.includes('nhạc') || lower.includes('bản quyền')) {
+    ans = 'Bạn sang "Tab 4. Đổi Đuôi & Kho Nhạc" để nghe thử và chèn nhạc thiền, nhạc piano miễn phí bản quyền trực tiếp vào video nhé.';
+  } else if (lower.includes('thu âm') || lower.includes('giảng')) {
+    ans = 'Bạn mở "Tab 3. Phòng Thu Bài Giảng", chọn file ghi âm dài (2–3 tiếng) hoặc bấm "Bắt Đầu Thu Âm Lọc Ồn" để làm ấm giọng trực tiếp.';
+  } else if (lower.includes('api') || lower.includes('mã')) {
+    ans = 'Ở Tab 1 có nút xanh "Lấy Mã AI Miễn Phí Tại Đây" và nút "Xem hướng dẫn 3 bước". Bạn làm theo 3 bước đó trong 30 giây là có mã dùng miễn phí trọn đời!';
+  } else if (lower.includes('tiền') || lower.includes('phí')) {
+    ans = 'CutZen Studio AI hoàn toàn miễn phí 100%, chạy trực tiếp trên trình duyệt của bạn và không giới hạn số lượng video xuất ra.';
+  }
+  appendCzMsg('AI', ans, false);
+}
+</script>
 </body>
 </html>
 
