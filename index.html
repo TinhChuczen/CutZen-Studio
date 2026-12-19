@@ -396,7 +396,45 @@
     box-shadow: 0 4px 10px rgba(0,0,0,0.16) !important;
     filter: brightness(0.95) !important;
 }
-</style>
+	/* Làm đậm TOÀN BỘ chữ nhạt/trắng trên cả 4 Tab */
+.glass-card,
+.glass-card h1, .glass-card h2, .glass-card h3, .glass-card h4,
+.glass-card p, .glass-card div, .glass-card span:not(.badge-tag),
+.glass-card label, .glass-card strong, .glass-card small,
+.glass-card select, .glass-card option,
+.glass-card input, .glass-card textarea,
+.upload-zone, .upload-zone strong, .upload-zone small, .upload-zone div {
+  color: #271503 !important;
+  font-weight: 700 !important;
+}
+
+/* Làm rõ nền và chữ bên trong các ô nhập liệu và danh sách chọn */
+.glass-card select,
+.glass-card option,
+.glass-card input,
+.glass-card textarea {
+  background-color: #fffbeb !important;
+  color: #271503 !important;
+  border-color: #d97706 !important;
+}
+
+/* Làm đậm chữ gợi ý mờ (placeholder) bên trong ô nhập */
+.glass-card input::placeholder,
+.glass-card textarea::placeholder {
+  color: #78350f !important;
+  opacity: 1 !important;
+  font-weight: 600 !important;
+}
+
+/* Giữ nguyên chữ trắng sắc nét cho các nút bấm màu đậm */
+.glass-card button[style*="background"],
+.glass-card .btn-primary,
+.glass-card .btn-success,
+.glass-card .btn-danger,
+.glass-card .btn-ai {
+  color: #ffffff !important;
+}
+</style>		
 </head>
   <body>
     <!-- Thanh tiêu đề & Tiện ích hệ thống -->
